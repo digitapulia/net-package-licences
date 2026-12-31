@@ -6,8 +6,8 @@ The action lists the packages of your projects that have a newer version, asks [
 for the licence of the version you use and of the newer one, and tells you which packages would change licence if you updated them —
 before you update. The licence is read from NuGet's catalogue, also when it is a file inside the package.
 
-Every package you check is also followed in your digitapulia.tech account: you can see its licence history there, and you are told
-when one of its new versions changes licence.
+The packages you check are also followed in your digitapulia.tech account, up to 200: you can see their licence history there, and
+you are told when one of their new versions changes licence.
 
 ## Usage
 
@@ -15,7 +15,7 @@ when one of its new versions changes licence.
 - uses: actions/setup-dotnet@v6
   with:
     dotnet-version: '10.0.x'
-- uses: digitapulia/net-package-licences@v1.0.0
+- uses: digitapulia/net-package-licences@v1.0.1
   with:
     api-key: ${{ secrets.DIGITAPULIA_TECH_API_KEY }}
 ```
@@ -36,7 +36,8 @@ For the strongest guarantee, pin the action to the full commit of the release in
 |---|---|
 | `changes` | How many packages have a newer version with a different licence. |
 
-The step writes a table of those packages in the job summary, and one annotation for each.
+The step writes a table of those packages in the job summary, and one annotation for each. The summary also lists the packages
+whose licences could not be compared, for example because the licence is only a link: those never stop the build.
 
 ## What you need
 

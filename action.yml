@@ -42,7 +42,7 @@ runs:
         jq '{pacchetti: ([.projects[].frameworks[]?.topLevelPackages[]? | {id, da: .resolvedVersion, a: .latestVersion}] | unique_by(.id))}' "$cartella/packages.json" > "$cartella/request.json"
         for tentativo in 1 2 3; do
           rm -f "$cartella/response.json" "$cartella/headers.txt"
-          stato=$(curl -sS -A "digitapulia-net-package-licences/1.0.0" -o "$cartella/response.json" -D "$cartella/headers.txt" -w '%{http_code}' https://digitapulia.tech/api/licenze-net/verifica/ \
+          stato=$(curl -sS -A "digitapulia-net-package-licences/1.0.1" -o "$cartella/response.json" -D "$cartella/headers.txt" -w '%{http_code}' https://digitapulia.tech/api/licenze-net/verifica/ \
             -H "Authorization: Bearer $DIGITAPULIA_TECH_API_KEY" \
             -H "Accept-Language: en" \
             -H "Content-Type: application/json" \
@@ -63,21 +63,30 @@ runs:
           exit 1
         fi
         cambi=$(jq '[.pacchetti[] | select(.cambia == true)] | length' "$cartella/response.json")
-        ignote=$(jq '[.pacchetti[] | select(.cambia == null)] | length' "$cartella/response.json")
+        letture=$(jq '[.pacchetti[] | select(.in_lettura)] | length' "$cartella/response.json")
+        ignote=$(jq '[.pacchetti[] | select(.cambia == null and (.in_lettura | not))] | length' "$cartella/response.json")
         echo "changes=$cambi" >> "$GITHUB_OUTPUT"
         {
           echo "### .NET package licences"
           echo
-          if [ "$cambi" = 0 ]; then
+          if [ "$cambi" = 0 ] && [ "$letture" = 0 ] && [ "$ignote" = 0 ]; then
             echo "No newer version changes licence."
+          elif [ "$cambi" = 0 ]; then
+            echo "Among the licences we compared, no newer version changes licence."
           else
             echo "| Package | Version | Newer version | Licence | Newer licence |"
             echo "|---|---|---|---|---|"
             jq -r '.pacchetti[] | select(.cambia == true) | "| \(.id) | \(.da.versione) | \(.a.versione) | \(.da.licenza) | \(.a.licenza) |"' "$cartella/response.json"
           fi
+          if [ "$letture" != 0 ]; then
+            echo
+            echo "Packages whose licences are still being read: $letture. Run the check again in an hour."
+          fi
           if [ "$ignote" != 0 ]; then
             echo
-            echo "$ignote packages are new to digitapulia.tech and their licences are being read: run the check again in an hour."
+            echo "Not compared, because the licence is only a link or its text could not be read. Read these licences on nuget.org:"
+            echo
+            jq -r '.pacchetti[] | select(.cambia == null and (.in_lettura | not)) | "- \(.id) \(.da.versione) → \(.a.versione)"' "$cartella/response.json"
           fi
         } >> "$GITHUB_STEP_SUMMARY"
         livello=warning
